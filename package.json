@@ -1,0 +1,26 @@
+{
+  "name": "claude-dashboard",
+  "version": "0.1.0",
+  "description": "Beautiful interactive dashboard for your Claude Code configuration, usage stats, and session insights",
+  "type": "module",
+  "bin": {
+    "claude-dashboard": "./src/cli.ts"
+  },
+  "scripts": {
+    "start": "bun run src/cli.ts",
+    "dev": "bun run src/cli.ts --dev"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "dashboard",
+    "config",
+    "visualization",
+    "echarts"
+  ],
+  "author": "ocodista",
+  "license": "MIT",
+  "engines": {
+    "bun": ">=1.0.0"
+  }
+}
