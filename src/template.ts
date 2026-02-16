@@ -334,6 +334,14 @@ export function generateDashboard(data: DashboardData): string {
       : ["2026-01-01", "2026-12-31"];
   const maxMessages = Math.max(...dailyActivity.map((d) => d.messageCount), 1);
 
+  const tokenIOData = JSON.stringify(
+    data.stats.dailyTokenIO.map((d) => ({
+      date: d.date,
+      in: d.inputTokens,
+      out: d.outputTokens,
+    }))
+  );
+
   return `<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
@@ -571,6 +579,18 @@ tailwind.config = {
       </div>
     </div>
 
+    <!-- Productivity line chart -->
+    <div class="rounded-xl border border-white/[0.06] bg-white/[0.015] p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-sm font-semibold text-gray-200">Productivity — Tokens In vs Out</h3>
+        <div class="flex items-center gap-4 text-[11px]">
+          <span class="flex items-center gap-1.5"><span class="w-3 h-[2px] rounded bg-violet-400 inline-block"></span><span class="text-gray-400">Tokens In</span></span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-[2px] rounded bg-emerald-400 inline-block"></span><span class="text-gray-400">Tokens Out</span></span>
+        </div>
+      </div>
+      <div id="productivity-chart" style="width: 100%; height: 350px;"></div>
+    </div>
+
     <!-- Heatmap -->
     <div class="rounded-xl border border-white/[0.06] bg-white/[0.015] p-5">
       <h3 class="text-sm font-semibold text-gray-200 mb-4">Daily Activity</h3>
@@ -609,6 +629,7 @@ const COMMAND_USAGE = ${JSON.stringify(
       .slice(0, 20)
   )};
 const DATE_RANGE = ${JSON.stringify(dateRange)};
+const TOKEN_IO_DATA = ${tokenIOData};
 const MAX_MESSAGES = ${maxMessages};
 
 // === TAB SWITCHING ===
@@ -697,6 +718,109 @@ function initGraph() {
 // === ACTIVITY CHARTS ===
 function initActivity() {
   window._activityInit = true;
+
+  // Productivity line chart (tokens in vs out)
+  const prodChart = echarts.init(document.getElementById('productivity-chart'));
+  const dates = TOKEN_IO_DATA.map(d => d.date);
+  const tokensIn = TOKEN_IO_DATA.map(d => d.in);
+  const tokensOut = TOKEN_IO_DATA.map(d => d.out);
+
+  prodChart.setOption({
+    backgroundColor: 'transparent',
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: 'rgba(15,20,35,0.95)',
+      borderColor: 'rgba(255,255,255,0.08)',
+      textStyle: { color: '#e2e8f0', fontSize: 12 },
+      formatter: function(params) {
+        var date = params[0].axisValue;
+        var lines = '<b>' + date + '</b>';
+        params.forEach(function(p) {
+          var val = p.value;
+          var formatted = val >= 1000000 ? (val / 1000000).toFixed(1) + 'M' : val >= 1000 ? (val / 1000).toFixed(1) + 'K' : val;
+          lines += '<br/><span style="color:' + p.color + '">' + p.marker + '</span> ' + p.seriesName + ': <b>' + formatted + '</b>';
+        });
+        return lines;
+      }
+    },
+    legend: { show: false },
+    grid: { left: 65, right: 65, top: 30, bottom: 30 },
+    xAxis: {
+      type: 'category',
+      data: dates,
+      axisLine: { lineStyle: { color: '#1e293b' } },
+      axisLabel: { color: '#64748b', fontSize: 10, rotate: 30 },
+      axisTick: { show: false },
+    },
+    yAxis: [
+      {
+        type: 'value',
+        name: 'Tokens In',
+        nameTextStyle: { color: '#a78bfa', fontSize: 10 },
+        position: 'left',
+        axisLine: { show: true, lineStyle: { color: '#a78bfa44' } },
+        axisLabel: {
+          color: '#a78bfa',
+          fontSize: 10,
+          formatter: function(v) { return v >= 1000000 ? (v/1000000).toFixed(0) + 'M' : v >= 1000 ? (v/1000).toFixed(0) + 'K' : v; }
+        },
+        splitLine: { lineStyle: { color: '#1e293b', type: 'dashed' } },
+      },
+      {
+        type: 'value',
+        name: 'Tokens Out',
+        nameTextStyle: { color: '#4ade80', fontSize: 10 },
+        position: 'right',
+        axisLine: { show: true, lineStyle: { color: '#4ade8044' } },
+        axisLabel: {
+          color: '#4ade80',
+          fontSize: 10,
+          formatter: function(v) { return v >= 1000000 ? (v/1000000).toFixed(0) + 'M' : v >= 1000 ? (v/1000).toFixed(0) + 'K' : v; }
+        },
+        splitLine: { show: false },
+      }
+    ],
+    series: [
+      {
+        name: 'Tokens In',
+        type: 'line',
+        yAxisIndex: 0,
+        data: tokensIn,
+        smooth: 0.4,
+        symbol: 'circle',
+        symbolSize: 5,
+        showSymbol: false,
+        lineStyle: { color: '#a78bfa', width: 2.5 },
+        itemStyle: { color: '#a78bfa' },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: 'rgba(167,139,250,0.25)' },
+            { offset: 1, color: 'rgba(167,139,250,0.02)' }
+          ])
+        },
+        emphasis: { focus: 'series' },
+      },
+      {
+        name: 'Tokens Out',
+        type: 'line',
+        yAxisIndex: 1,
+        data: tokensOut,
+        smooth: 0.4,
+        symbol: 'circle',
+        symbolSize: 5,
+        showSymbol: false,
+        lineStyle: { color: '#4ade80', width: 2.5 },
+        itemStyle: { color: '#4ade80' },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: 'rgba(74,222,128,0.20)' },
+            { offset: 1, color: 'rgba(74,222,128,0.02)' }
+          ])
+        },
+        emphasis: { focus: 'series' },
+      }
+    ]
+  });
 
   // Heatmap
   const heatmap = echarts.init(document.getElementById('heatmap-chart'));
@@ -845,6 +969,7 @@ function initActivity() {
   });
 
   window.addEventListener('resize', () => {
+    prodChart.resize();
     heatmap.resize();
     modelChart.resize();
     hourChart.resize();

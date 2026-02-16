@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { execSync } from "node:child_process";
 import type {
   DashboardData,
+  DailyTokenIO,
   InstructionSection,
   MemoryEntry,
   SkillItem,
@@ -292,6 +293,7 @@ async function scanStats(): Promise<UsageStats> {
     hourCounts: {},
     commandUsage: {},
     dailyModelTokens: [],
+    dailyTokenIO: [],
   };
 
   if (!raw) return empty;
@@ -328,7 +330,53 @@ async function scanStats(): Promise<UsageStats> {
     hourCounts: stats.hourCounts || {},
     commandUsage,
     dailyModelTokens: stats.dailyModelTokens || [],
+    dailyTokenIO: [],
   };
+}
+
+async function mineTokenUsage(): Promise<DailyTokenIO[]> {
+  const projectsDir = join(CLAUDE_DIR, "projects");
+  const daily: Record<string, { i: number; o: number }> = {};
+
+  const tsRe = /"timestamp":"(\d{4}-\d{2}-\d{2})/;
+  const inRe = /"input_tokens":(\d+)/;
+  const ccRe = /"cache_creation_input_tokens":(\d+)/;
+  const outRe = /"output_tokens":(\d+)/;
+
+  const projectDirs = await safeReaddir(projectsDir);
+  for (const projDir of projectDirs) {
+    const fullDir = join(projectsDir, projDir);
+    const files = await safeReaddir(fullDir);
+
+    for (const file of files) {
+      if (!file.endsWith(".jsonl")) continue;
+      const content = await safeReadFile(join(fullDir, file));
+      if (!content) continue;
+
+      for (const line of content.split("\n")) {
+        if (!line.includes("output_tokens")) continue;
+        const tsMatch = tsRe.exec(line);
+        const outMatch = outRe.exec(line);
+        if (!tsMatch || !outMatch) continue;
+
+        const date = tsMatch[1];
+        const inMatch = inRe.exec(line);
+        const ccMatch = ccRe.exec(line);
+
+        if (!daily[date]) daily[date] = { i: 0, o: 0 };
+        daily[date].i += Number(inMatch?.[1] || 0) + Number(ccMatch?.[1] || 0);
+        daily[date].o += Number(outMatch[1]);
+      }
+    }
+  }
+
+  return Object.entries(daily)
+    .map(([date, tokens]) => ({
+      date,
+      inputTokens: tokens.i,
+      outputTokens: tokens.o,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 function scanSession(projectDir: string): SessionInfo {
@@ -377,13 +425,17 @@ export async function scanClaudeConfig(
   const resolvedProject = resolve(projectDir || process.cwd());
   const projectName = basename(resolvedProject);
 
-  const [instructions, memory, stats, settings, session] = await Promise.all([
-    scanInstructions(resolvedProject),
-    scanMemory(resolvedProject),
-    scanStats(),
-    scanSettings(),
-    Promise.resolve(scanSession(resolvedProject)),
-  ]);
+  const [instructions, memory, stats, settings, session, dailyTokenIO] =
+    await Promise.all([
+      scanInstructions(resolvedProject),
+      scanMemory(resolvedProject),
+      scanStats(),
+      scanSettings(),
+      Promise.resolve(scanSession(resolvedProject)),
+      mineTokenUsage(),
+    ]);
+
+  stats.dailyTokenIO = dailyTokenIO;
 
   const skills = await scanSkills(resolvedProject);
   const commands = await scanCommands(resolvedProject, stats.commandUsage);

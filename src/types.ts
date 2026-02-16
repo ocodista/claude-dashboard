@@ -94,6 +94,7 @@ export interface UsageStats {
   hourCounts: Record<string, number>;
   commandUsage: Record<string, number>;
   dailyModelTokens: DailyModelTokens[];
+  dailyTokenIO: DailyTokenIO[];
 }
 
 export interface DailyActivity {
@@ -113,4 +114,10 @@ export interface ModelUsageEntry {
 export interface DailyModelTokens {
   date: string;
   tokensByModel: Record<string, number>;
+}
+
+export interface DailyTokenIO {
+  date: string;
+  inputTokens: number;
+  outputTokens: number;
 }
