@@ -455,7 +455,6 @@ tailwind.config = {
           <div class="px-4 py-3 border-b border-white/[0.04] flex items-center gap-2.5">
             <div class="col-dot w-2.5 h-2.5 rounded-full"></div>
             <h3 class="text-sm font-semibold text-gray-200">Instructions</h3>
-            <span class="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-white/[0.04] text-gray-500 font-medium">${instructionCards.length}</span>
           </div>
           <div class="p-3 flex flex-col gap-2.5 max-h-[70vh] overflow-y-auto">
             ${boardInstructionsHtml}
@@ -469,7 +468,6 @@ tailwind.config = {
           <div class="px-4 py-3 border-b border-white/[0.04] flex items-center gap-2.5">
             <div class="col-dot w-2.5 h-2.5 rounded-full"></div>
             <h3 class="text-sm font-semibold text-gray-200">Memory</h3>
-            <span class="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-white/[0.04] text-gray-500 font-medium">${data.memory.length}</span>
           </div>
           <div class="p-3 flex flex-col gap-2.5 max-h-[70vh] overflow-y-auto">
             ${boardMemoryHtml}
@@ -483,7 +481,6 @@ tailwind.config = {
           <div class="px-4 py-3 border-b border-white/[0.04] flex items-center gap-2.5">
             <div class="col-dot w-2.5 h-2.5 rounded-full"></div>
             <h3 class="text-sm font-semibold text-gray-200">Skills</h3>
-            <span class="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-white/[0.04] text-gray-500 font-medium">${data.skills.length}</span>
           </div>
           <div class="p-3 flex flex-col gap-2.5 max-h-[70vh] overflow-y-auto">
             ${boardSkillsHtml}
@@ -497,7 +494,6 @@ tailwind.config = {
           <div class="px-4 py-3 border-b border-white/[0.04] flex items-center gap-2.5">
             <div class="col-dot w-2.5 h-2.5 rounded-full"></div>
             <h3 class="text-sm font-semibold text-gray-200">Commands</h3>
-            <span class="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-white/[0.04] text-gray-500 font-medium">${data.commands.length}</span>
           </div>
           <div class="p-3 flex flex-col gap-2.5 max-h-[70vh] overflow-y-auto">
             ${boardCommandsHtml}
@@ -511,7 +507,6 @@ tailwind.config = {
           <div class="px-4 py-3 border-b border-white/[0.04] flex items-center gap-2.5">
             <div class="col-dot w-2.5 h-2.5 rounded-full"></div>
             <h3 class="text-sm font-semibold text-gray-200">Settings</h3>
-            <span class="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-white/[0.04] text-gray-500 font-medium">${settingsCards.length}</span>
           </div>
           <div class="p-3 flex flex-col gap-2.5 max-h-[70vh] overflow-y-auto">
             <div class="group rounded-lg border border-violet-500/20 bg-violet-500/[0.04] p-4">
@@ -532,7 +527,6 @@ tailwind.config = {
           <div class="px-4 py-3 border-b border-white/[0.04] flex items-center gap-2.5">
             <div class="col-dot w-2.5 h-2.5 rounded-full"></div>
             <h3 class="text-sm font-semibold text-gray-200">Session</h3>
-            <span class="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-white/[0.04] text-gray-500 font-medium">${data.session.recentCommits.length + 1}</span>
           </div>
           <div class="p-3 flex flex-col gap-2.5 max-h-[70vh] overflow-y-auto">
             ${boardSessionHtml}
