@@ -7,6 +7,7 @@ export interface DashboardData {
   commands: CommandItem[];
   settings: SettingsInfo;
   stats: UsageStats;
+  sessions: SessionCard[];
 }
 
 export interface UserInfo {
@@ -120,4 +121,13 @@ export interface DailyTokenIO {
   date: string;
   inputTokens: number;
   outputTokens: number;
+}
+
+export interface SessionCard {
+  sessionId: string;
+  summary: string;
+  project: string;
+  branch: string;
+  timestamp: string;
+  cwd: string;
 }

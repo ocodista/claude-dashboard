@@ -342,6 +342,76 @@ export function generateDashboard(data: DashboardData): string {
     }))
   );
 
+  // Group sessions by time period
+  const now = new Date();
+  const todayStr = now.toISOString().slice(0, 10);
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayStr = yesterday.toISOString().slice(0, 10);
+  const weekAgo = new Date(now);
+  weekAgo.setDate(weekAgo.getDate() - 7);
+  const twoWeeksAgo = new Date(now);
+  twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
+
+  interface SessionBucket {
+    label: string;
+    color: string;
+    cards: typeof data.sessions;
+  }
+  const sessionBuckets: SessionBucket[] = [
+    { label: "Today", color: "#4ade80", cards: [] },
+    { label: "Yesterday", color: "#60a5fa", cards: [] },
+    { label: "This Week", color: "#a78bfa", cards: [] },
+    { label: "Last Week", color: "#fbbf24", cards: [] },
+    { label: "Older", color: "#64748b", cards: [] },
+  ];
+
+  for (const s of data.sessions) {
+    const d = s.timestamp.slice(0, 10);
+    const dt = new Date(s.timestamp);
+    if (d === todayStr) sessionBuckets[0].cards.push(s);
+    else if (d === yesterdayStr) sessionBuckets[1].cards.push(s);
+    else if (dt >= weekAgo) sessionBuckets[2].cards.push(s);
+    else if (dt >= twoWeeksAgo) sessionBuckets[3].cards.push(s);
+    else sessionBuckets[4].cards.push(s);
+  }
+
+  function renderSessionCard(s: typeof data.sessions[0]): string {
+    const time = new Date(s.timestamp).toLocaleTimeString("en", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    const dateShort = new Date(s.timestamp).toLocaleDateString("en", {
+      month: "short",
+      day: "numeric",
+    });
+    return `
+    <div class="group rounded-lg border border-white/5 bg-white/[0.02] p-3.5 hover:border-white/10 hover:bg-white/[0.04] transition-all duration-200">
+      <p class="text-[13px] font-medium text-gray-100 leading-snug line-clamp-1 mb-1.5">${escapeHtml(s.summary)}</p>
+      <p class="text-[11px] text-gray-400 leading-relaxed line-clamp-1">${escapeHtml(s.project)}${s.branch ? ` <span class="text-gray-600">/</span> <span class="text-blue-400/70">${escapeHtml(s.branch)}</span>` : ""}</p>
+      <p class="text-[10px] text-gray-600 mt-1">${dateShort} at ${time}</p>
+    </div>`;
+  }
+
+  const sessionsColumnsHtml = sessionBuckets
+    .filter((b) => b.cards.length > 0)
+    .map(
+      (bucket) => `
+      <div class="board-col flex-shrink-0">
+        <div class="rounded-xl border border-white/[0.06] bg-white/[0.015] overflow-hidden">
+          <div class="px-4 py-3 border-b border-white/[0.04] flex items-center gap-2.5">
+            <div class="w-2.5 h-2.5 rounded-full" style="background:${bucket.color}"></div>
+            <h3 class="text-sm font-semibold text-gray-200">${bucket.label}</h3>
+          </div>
+          <div class="p-3 flex flex-col gap-2 max-h-[75vh] overflow-y-auto">
+            ${bucket.cards.map(renderSessionCard).join("")}
+          </div>
+        </div>
+      </div>`
+    )
+    .join("");
+
   return `<!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
@@ -436,6 +506,10 @@ tailwind.config = {
     <button onclick="switchTab('graph')" id="tab-graph" class="tab-btn px-4 py-2 text-sm font-medium rounded-t-lg border border-transparent border-b-0 text-gray-400 hover:text-gray-200 transition-colors">
       <svg class="inline w-4 h-4 mr-1.5 -mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
       Graph
+    </button>
+    <button onclick="switchTab('sessions')" id="tab-sessions" class="tab-btn px-4 py-2 text-sm font-medium rounded-t-lg border border-transparent border-b-0 text-gray-400 hover:text-gray-200 transition-colors">
+      <svg class="inline w-4 h-4 mr-1.5 -mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+      Sessions
     </button>
     <button onclick="switchTab('activity')" id="tab-activity" class="tab-btn px-4 py-2 text-sm font-medium rounded-t-lg border border-transparent border-b-0 text-gray-400 hover:text-gray-200 transition-colors">
       <svg class="inline w-4 h-4 mr-1.5 -mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
@@ -542,6 +616,15 @@ tailwind.config = {
 <div id="view-graph" class="view-panel hidden">
   <div class="w-full" style="height: calc(100vh - 120px);">
     <div id="graph-chart" class="w-full h-full"></div>
+  </div>
+</div>
+
+<!-- SESSIONS VIEW -->
+<div id="view-sessions" class="view-panel hidden">
+  <div class="max-w-[1800px] mx-auto p-6">
+    <div class="flex gap-4 overflow-x-auto pb-4" style="align-items: flex-start;">
+      ${sessionsColumnsHtml}
+    </div>
   </div>
 </div>
 

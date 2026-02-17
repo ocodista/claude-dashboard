@@ -2,9 +2,11 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { execSync } from "node:child_process";
+import { openSync, readSync, closeSync } from "node:fs";
 import type {
   DashboardData,
   DailyTokenIO,
+  SessionCard,
   InstructionSection,
   MemoryEntry,
   SkillItem,
@@ -334,6 +336,82 @@ async function scanStats(): Promise<UsageStats> {
   };
 }
 
+async function scanAllSessions(): Promise<SessionCard[]> {
+  const projectsDir = join(CLAUDE_DIR, "projects");
+  const cards: SessionCard[] = [];
+  const CHUNK = 8192;
+
+  const projectDirs = await safeReaddir(projectsDir);
+  for (const projDir of projectDirs) {
+    const fullDir = join(projectsDir, projDir);
+    const files = await safeReaddir(fullDir);
+
+    for (const file of files) {
+      if (!file.endsWith(".jsonl")) continue;
+      const filePath = join(fullDir, file);
+
+      // Read only the first 8KB for speed
+      let chunk: string;
+      try {
+        const fd = openSync(filePath, "r");
+        const buf = Buffer.alloc(CHUNK);
+        const bytesRead = readSync(fd, buf, 0, CHUNK);
+        closeSync(fd);
+        chunk = buf.toString("utf-8", 0, bytesRead);
+      } catch {
+        continue;
+      }
+
+      let sessionId = "";
+      let timestamp = "";
+      let cwd = "";
+      let branch = "";
+      let summary = "";
+
+      for (const line of chunk.split("\n")) {
+        if (!line.trim()) continue;
+        try {
+          const obj = JSON.parse(line);
+          if (obj.type !== "user") continue;
+          if (obj.isMeta) continue;
+
+          const content =
+            typeof obj.message?.content === "string"
+              ? obj.message.content
+              : "";
+
+          // Skip meta commands and empty content
+          if (!content || content.startsWith("<") || content.length < 5)
+            continue;
+
+          // Skip slash commands that aren't real tasks
+          if (/^\/(clear|login|compact|model|mcp|plugin|hooks|doctor|help|stats|usage|cost)\b/.test(content.trim()))
+            continue;
+
+          sessionId = obj.sessionId || file.replace(".jsonl", "");
+          timestamp = obj.timestamp || "";
+          cwd = obj.cwd || "";
+          branch = obj.gitBranch || "";
+          summary = content.replace(/\n/g, " ").trim().slice(0, 120);
+          break;
+        } catch {
+          // skip malformed lines
+        }
+      }
+
+      if (!summary) continue;
+
+      const project = cwd ? basename(cwd) : projDir.split("-").pop() || "";
+
+      cards.push({ sessionId, summary, project, branch, timestamp, cwd });
+    }
+  }
+
+  return cards.sort(
+    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  );
+}
+
 async function mineTokenUsage(): Promise<DailyTokenIO[]> {
   const projectsDir = join(CLAUDE_DIR, "projects");
   const daily: Record<string, { i: number; o: number }> = {};
@@ -425,7 +503,7 @@ export async function scanClaudeConfig(
   const resolvedProject = resolve(projectDir || process.cwd());
   const projectName = basename(resolvedProject);
 
-  const [instructions, memory, stats, settings, session, dailyTokenIO] =
+  const [instructions, memory, stats, settings, session, dailyTokenIO, sessions] =
     await Promise.all([
       scanInstructions(resolvedProject),
       scanMemory(resolvedProject),
@@ -433,6 +511,7 @@ export async function scanClaudeConfig(
       scanSettings(),
       Promise.resolve(scanSession(resolvedProject)),
       mineTokenUsage(),
+      scanAllSessions(),
     ]);
 
   stats.dailyTokenIO = dailyTokenIO;
@@ -453,5 +532,6 @@ export async function scanClaudeConfig(
     commands,
     settings,
     stats,
+    sessions,
   };
 }
